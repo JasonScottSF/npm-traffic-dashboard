@@ -1,4 +1,4 @@
-FROM alpine:3.19
+FROM alpine:3.24
 RUN apk add --no-cache postgresql16-client git tar gzip
 COPY backup.sh /backup.sh
 RUN chmod +x /backup.sh
