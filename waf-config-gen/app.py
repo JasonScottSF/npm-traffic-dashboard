@@ -154,7 +154,13 @@ async def _get_token() -> str | None:
     return None
 
 
-async def _get_npm_hosts(token: str) -> list[dict]:
+async def _get_npm_hosts(token: str) -> list[dict] | None:
+    """All proxy hosts, or None when NPM gave no usable answer.
+
+    None is not the same as an empty list: an empty list means the hosts are
+    gone and their WAF routes should go too.
+    """
+    global _npm_token
     try:
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.get(
@@ -164,9 +170,12 @@ async def _get_npm_hosts(token: str) -> list[dict]:
             if r.status_code == 200:
                 return r.json()
             print(f"[hosts] HTTP {r.status_code}")
+            # NPM answers a token it no longer accepts with anything from 401 to
+            # 500, so log in again after any error.
+            _npm_token = None
     except Exception as e:
-        print(f"[hosts] {e}")
-    return []
+        print(f"[hosts] {type(e).__name__} {e}")
+    return None
 
 
 _WRITABLE_FIELDS = {
@@ -274,10 +283,12 @@ async def _sync():
     snapshot_changed = False
 
     token = await _get_token()
+    hosts = await _get_npm_hosts(token) if token else None
     if not token:
-        print("[sync] No NPM credentials -- running with static config only")
+        print(f"[sync] No NPM login -- keeping the current {len(_mapping)} host(s)")
+    elif hosts is None:
+        print(f"[sync] NPM didn't answer -- keeping the current {len(_mapping)} host(s)")
     else:
-        hosts = await _get_npm_hosts(token)
         npm_domains: set[str] = set()
 
         for h in hosts:

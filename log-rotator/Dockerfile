@@ -1,4 +1,4 @@
-FROM alpine:3.19
+FROM alpine:3.24
 RUN apk add --no-cache logrotate
 COPY logrotate.conf /etc/logrotate.d/waf-audit
 COPY rotate.sh /rotate.sh
